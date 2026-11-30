@@ -1,0 +1,86 @@
+"""Do inventories relative to their five-year average predict futures returns over the next weeks?
+
+The theory of storage says the risk premium is higher when inventories are low (Gorton, Hayashi and Rouwenhorst
+2013), and relative inventories are a classic input of oil price forecasting models (Ye, Zyren and Shore 2005). Each
+week, at the settlement of the release day, the predictor is the stock just published relative to its five-year
+average; the target is the log return of the matching future over the next ``h`` trading days. Forecasts are
+out of sample: the slope is estimated on an expanding window of past weeks only, starting after ``min_train`` weeks.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from . import calendar, stats
+from .data import FUTURES, REPORT
+from .nowcast import five_year
+
+TARGET = {"crude": ("CL1 Comdty",), "gasoline": ("XB1 Comdty",), "distillate": ("HO1 Comdty",), "gas": ("NG1 Comdty",), "cushing": ("CL1 Comdty", "CO1 Comdty")}
+
+
+def forward_sum(r: pd.Series, days: pd.DatetimeIndex, h: int) -> pd.Series:
+    s = r.dropna()
+    pos = s.index.get_indexer(days)
+    c = np.concatenate([[0.0], np.cumsum(s.to_numpy())])
+    out = [c[p + 1 + h] - c[p + 1] if 0 <= p and p + 1 + h <= len(s) else np.nan for p in pos]
+    return pd.Series(out, index=days)
+
+
+def panel(eia: pd.DataFrame, returns: pd.DataFrame, stock: str, h: int = 20) -> pd.DataFrame:
+    level = eia[stock].dropna()
+    gap = 100 * (level / five_year(level) - 1.0)
+    cal = calendar.releases(level.index, REPORT[stock])
+    days = pd.DatetimeIndex(cal.release)
+    fut = TARGET[stock]
+    y = forward_sum(returns[fut[0]], days, h)
+    if len(fut) == 2:
+        y = y - forward_sum(returns[fut[1]], days, h)
+    week = forward_sum(returns[fut[0]], days, 5)
+    if len(fut) == 2:
+        week = week - forward_sum(returns[fut[1]], days, 5)
+    return pd.DataFrame({"gap": gap.to_numpy(), "y": y.to_numpy(), "next_week": week.to_numpy()}, index=days).dropna()
+
+
+def out_of_sample(p: pd.DataFrame, h: int = 20, min_train: int = 260) -> pd.DataFrame:
+    """Expanding-window forecasts; a forecast made in week t uses only targets already realized by then."""
+    weeks_ahead = int(np.ceil(h / 5)) + 1  # one spare week for holidays
+    x, y = p.gap.to_numpy(), p.y.to_numpy()
+    rows = []
+    for t in range(min_train, len(p)):
+        known = t - weeks_ahead + 1
+        X = np.column_stack([np.ones(known), x[:known]])
+        coef, *_ = np.linalg.lstsq(X, y[:known], rcond=None)
+        rows.append((p.index[t], y[t], y[:known].mean(), coef[0] + coef[1] * x[t], coef[1], p.next_week.iloc[t]))
+    return pd.DataFrame(rows, columns=["date", "actual", "mean", "model", "slope", "next_week"]).set_index("date")
+
+
+def evaluate(eia: pd.DataFrame, returns: pd.DataFrame, stocks=("crude", "gasoline", "distillate", "cushing", "gas"), h: int = 20, cost_bp: float = 3.0) -> tuple[pd.DataFrame, dict]:
+    rows, paths = [], {}
+    for stock in stocks:
+        p = panel(eia, returns, stock, h)
+        full = stats.ols(100 * p.y, p.gap, lags=int(np.ceil(h / 5)) + 2, names=["gap"])
+        oos = out_of_sample(p, h, min_train=260 if stock != "gas" else 156)
+        lags = int(np.ceil(h / 5)) + 2
+        cw_t, cw_p = stats.clark_west(oos.actual, oos["mean"], oos.model, lags=lags)
+        pos = np.sign(oos.model - 0.0)
+        weekly = pos * np.expm1(oos.next_week) - 1e-4 * cost_bp * pos.diff().abs().fillna(1.0) * (1 if len(TARGET[stock]) == 1 else 2)
+        long = np.expm1(oos.next_week)
+        paths[stock] = pd.DataFrame({"timing": weekly, "long": long})
+        rows.append(
+            {
+                "stock": stock,
+                "target": " - ".join(FUTURES[f] for f in TARGET[stock]),
+                "weeks": len(p),
+                "slope_full": full["coef"]["gap"],
+                "t_full": full["t"]["gap"],
+                "oos_from": oos.index[0].date(),
+                "r2_oos_vs_mean": stats.r2_oos(oos.actual, oos["mean"], oos.model),
+                "r2_oos_vs_zero": stats.r2_oos(oos.actual, np.zeros(len(oos)), oos.model),
+                "cw_t": cw_t,
+                "cw_p": cw_p,
+                "sharpe_timing": weekly.mean() / weekly.std() * np.sqrt(52),
+                "sharpe_long": long.mean() / long.std() * np.sqrt(52),
+            }
+        )
+    return pd.DataFrame(rows), paths
