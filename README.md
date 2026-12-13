@@ -27,6 +27,14 @@ A U.S. crude surprise moves Brent and European gasoil almost as much as WTI, and
 as much as ULSD, so hedges and spreads should be sized for it. The gas Thursday kept its sign after it was published
 (Prokopczuk, Wese Simen and Wichmann 2021) but lost two thirds of its Sharpe ratio.
 
+![Release-day reactions to inventory surprises](results/reactions.png)
+
+*How much of the release-day move each surprise explains, and the reaction of each market to each petroleum surprise.*
+
+![Henry Hub return on storage-report days](results/gas_release_days.png)
+
+*Henry Hub futures: cumulative return on storage-report Thursdays against all other days.*
+
 ## How it was done
 
 - **Nowcasts:** each week before the release, a walk-forward statistical model against the five-year average, scored
@@ -38,18 +46,9 @@ as much as ULSD, so hedges and spreads should be sized for it. The gas Thursday 
 
 ## More
 
-- [DETAILS.md](DETAILS.md): literature, data and release calendar, design, every result, what it means for a
-  portfolio manager, limitations and the module map
+- [DETAILS.md](DETAILS.md): how to install and run it, literature, data and release calendar, design, every result,
+  what it means for a portfolio manager, limitations and the module map
 - `results/summary.md`: all tables, with the CSV files next to it
-
-## Quick start
-
-```bash
-pip install -e .            # or pip install -r requirements-lock.txt for the tested versions
-eianews download            # pinned futures prices (the EIA data are in data/eia/)
-eianews run                 # everything in a few seconds; tables in results/*.csv and results/summary.md
-pytest
-```
 
 ## Data and licence
 
