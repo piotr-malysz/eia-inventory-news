@@ -16,14 +16,14 @@ Walk-forward nowcasts 1995-2026; release-day reactions of WTI, Brent, RBOB, ULSD
 | Measure | Result |
 |---|---|
 | Nowcast RMSE against the five-year average | 2-21 % lower for every stock |
-| Release-day move per standard deviation of surprise: crude → WTI / gasoline → RBOB / distillate → ULSD | 0.41 % (t = -4.7) / 0.58 % / 0.45 % |
-| Crude R² by expectation: no change / five-year average / model | 1.0 % / 1.5 % / 2.1 % |
+| Release-day move per standard deviation of surprise: crude → WTI / gasoline → RBOB / distillate → ULSD | 0.44 % (t = -5.0) / 0.62 % / 0.45 % |
+| Crude R² by expectation: no change / five-year average / model | 0.9 % / 1.5 % / 2.4 % |
 | Drift in the five days after the release | none significant |
 | Inventories relative to normal as a predictor at 1, 4 or 12 weeks, out of sample | none |
 | Henry Hub on storage-report days, 2002-2026 | -0.38 % a day (t = -3.2), all of its negative return |
 | Short gas on report days, Sharpe after costs: 2002-2019 / 2020-2026 | 0.62 / 0.21 (t = 0.5) |
 
-A U.S. crude surprise moves Brent and European gasoil almost as much as WTI, and the distillate surprise moves gasoil
+A U.S. crude surprise moves Brent and European gasoil 79-85 % as much as WTI, and the distillate surprise moves gasoil
 as much as ULSD, so hedges and spreads should be sized for it. The gas Thursday kept its sign after it was published
 (Prokopczuk, Wese Simen and Wichmann 2021) but lost two thirds of its Sharpe ratio.
 
@@ -54,5 +54,6 @@ as much as ULSD, so hedges and spreads should be sized for it. The gas Thursday 
 
 The weekly EIA series are public-domain U.S. government data, stored in `data/eia/` with SHA-256 checksums. Futures
 prices come from Artur Sepp's [TrendFollowingSystems](https://github.com/ArturSepp/TrendFollowingSystems), downloaded
-at run time from a pinned commit and not redistributed. There is no analyst consensus (surveys are proprietary), so
-the betas are lower bounds on the reaction to true news. Code: MIT.
+at run time from a pinned commit and not redistributed; their missing roll days are filled from the EIA's futures
+settlements. There is no analyst consensus (surveys are proprietary), so the betas are lower bounds on the reaction to
+true news. Code: MIT.

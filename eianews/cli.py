@@ -21,7 +21,7 @@ def main(argv=None):
         print(data.download_prices(Path(args.prices)))
         return
     eia = data.load_eia(Path(args.eia))
-    returns = data.load_returns(data.download_prices(Path(args.prices)))
+    returns = data.load_returns(data.download_prices(Path(args.prices)), Path(args.eia))
     report.run(eia, returns, Path(args.out), cost_bp=args.cost_bp, end=args.end)
     print(f"results written to {args.out}")
 

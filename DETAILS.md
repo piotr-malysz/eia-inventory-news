@@ -2,7 +2,7 @@
 
 The short version is in [README.md](README.md). This file holds the full write-up.
 
-Contents: [What the literature says, and what is left open](#what-the-literature-says-and-what-is-left-open) · [Data](#data) · [Design](#design) · [Results](#results) · [What this means for a portfolio manager](#what-this-means-for-a-portfolio-manager) · [Limitations](#limitations) · [Usage](#usage) · [References](#references)
+Contents: [What the literature says, and what is left open](#what-the-literature-says-and-what-is-left-open) · [Data](#data) · [Design](#design) · [Results](#results) · [What this means for a portfolio manager](#what-this-means-for-a-portfolio-manager) · [Limitations](#limitations) · [Corrections](#corrections) · [Usage](#usage) · [References](#references)
 
 Every Wednesday the U.S. Energy Information Administration (EIA) publishes U.S. stocks of crude oil, gasoline and
 distillate. Every Thursday it publishes natural gas in storage. Both reports are the most watched scheduled news in
@@ -21,11 +21,11 @@ energy markets. This project asks four questions a portfolio manager on an energ
 
 **Answer in one paragraph.**
 - **The news moves prices, the same day.** A model nowcast beats the five-year average for every stock (RMSE 2-21%
-  lower). One standard deviation of crude surprise moves WTI by 0.41% on the release day (t = -4.7). Gasoline moves
-  RBOB by 0.58% and distillate moves ULSD by 0.45%. The crude surprise moves Brent and European gasoil almost as much
+  lower). One standard deviation of crude surprise moves WTI by 0.44% on the release day (t = -5.0). Gasoline moves
+  RBOB by 0.62% and distillate moves ULSD by 0.45%. The crude surprise moves Brent and European gasoil 79-85% as much
   as WTI, and the distillate surprise moves gasoil as much as ULSD.
-- **The better the expectation, the more of the move it explains.** For crude the R² rises from 1.0% (no change) to
-  1.5% (five-year average) to 2.1% (model). That is the measurement-error point of Halova, Kurov and Kucher (2014).
+- **The better the expectation, the more of the move it explains.** For crude the R² rises from 0.9% (no change) to
+  1.5% (five-year average) to 2.4% (model). That is the measurement-error point of Halova, Kurov and Kucher (2014).
   Even so, more than 90% of the release-day move is not explained, because traders hold better expectations
   (analyst surveys, the API report the evening before).
 - **Nothing is left to trade afterwards.** There is no significant drift in the five days after the release.
@@ -88,6 +88,15 @@ published reports: commercial crude of 440.4 mb for 25 April 2025 (WPSR table 4)
 ICE gasoil and Henry Hub gas. They come from Artur Sepp's
 [TrendFollowingSystems](https://github.com/ArturSepp/TrendFollowingSystems) repository, downloaded at run time from
 a pinned commit with a SHA-256 check (not redistributed), and run to 10 July 2026.
+
+**Roll days.** On the first session after a contract expires the file repeats the last price for WTI, RBOB and ULSD, so
+the return of that day is missing. Without it, 76 crude, 25 gasoline and 28 distillate releases since 2004 would fall
+out of the regressions. The return is computed from the EIA's daily futures settlements: contract 1 on the day over
+contract 2 on the session before, which are the same contract. `data/eia/roll_returns.csv` lists the two settlements
+behind each of the 1,220 filled days (339 of them, mostly before 1994, are other days on which the file repeats a
+price). They come from `fill_missing` in [refining-margins](https://github.com/piotr-malysz/refining-margins), which
+checks them against the file and describes the gap. The EIA stopped publishing futures prices in April 2024, so later
+roll days stay missing, among them nine crude releases.
 
 **Release calendar.**
 - Petroleum: Wednesday for the week ending the previous Friday. Gas: Thursday.
@@ -171,26 +180,26 @@ A surprise is the reported change minus an expectation, divided by its standard 
 
 | Surprise → future | Return per 1 sd | t | R² (no change) | R² (five-year) | R² (model) | Releases |
 |---|---:|---:|---:|---:|---:|---:|
-| Crude → WTI | -0.41% | -4.7 | 1.0% | 1.5% | 2.1% | 920 |
-| Gasoline → RBOB | -0.58% | -6.0 | 2.8% | 4.8% | 4.4% | 890 |
-| Distillate → ULSD | -0.45% | -4.8 | 2.2% | 3.0% | 3.3% | 972 |
-| Cushing → WTI | -0.07% | -0.6 | 0.2% | 0.5% | 0.1% | 500 |
+| Crude → WTI | -0.44% | -5.0 | 0.9% | 1.5% | 2.4% | 996 |
+| Gasoline → RBOB | -0.62% | -6.4 | 3.1% | 5.5% | 5.1% | 915 |
+| Distillate → ULSD | -0.45% | -4.9 | 2.2% | 2.9% | 3.2% | 1000 |
+| Cushing → WTI | -0.06% | -0.5 | 0.5% | 0.7% | 0.0% | 538 |
 | Gas → Henry Hub | -0.23% | -1.1 | 0.0% | 0.2% | 0.3% | 362 |
 
 **All three petroleum surprises together**, model expectation (`results/joint_petroleum.csv`):
 
 | Future | Crude | t | Gasoline | t | Distillate | t | R² |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| WTI | -0.41 | -4.7 | -0.09 | -0.8 | 0.00 | 0.0 | 2.2% |
+| WTI | -0.44 | -5.0 | -0.11 | -1.0 | 0.11 | 0.7 | 2.6% |
 | Brent | -0.35 | -4.4 | -0.15 | -1.7 | -0.08 | -0.9 | 2.7% |
-| RBOB | -0.18 | -2.0 | -0.61 | -6.2 | 0.11 | 0.7 | 5.1% |
-| ULSD | -0.23 | -2.9 | -0.07 | -0.7 | -0.43 | -4.1 | 4.2% |
+| RBOB | -0.20 | -2.2 | -0.65 | -6.5 | 0.11 | 0.7 | 5.8% |
+| ULSD | -0.25 | -3.1 | -0.09 | -1.0 | -0.42 | -4.1 | 4.4% |
 | Gasoil | -0.37 | -5.5 | -0.08 | -1.1 | -0.41 | -4.9 | 6.9% |
 
 - **Each product reacts to its own stocks.**
-- **Crude stocks move everything.** Brent and ICE gasoil react to U.S. crude about as much as WTI does.
+- **Crude stocks move everything.** Brent and ICE gasoil react to U.S. crude 79-85% as much as WTI does.
 - **U.S. distillate stocks move European diesel (gasoil) as much as ULSD.**
-- **Cushing stocks add nothing once total crude is known.** The Cushing coefficient in WTI is 0.01 (t = 0.0) in
+- **Cushing stocks add nothing once total crude is known.** The Cushing coefficient in WTI is 0.02 (t = 0.2) in
   `results/joint_petroleum_cushing.csv`.
 - **The better the expectation, the larger the explained share.** For crude and distillate the model gives the
   highest R². For gasoline the five-year average and the model are close.
@@ -202,9 +211,9 @@ A surprise is the reported change minus an expectation, divided by its standard 
 
 **Before and after.** The release-day reaction does not continue:
 
-- the five-day return after the release is not related to the surprise (crude t = -1.2, gasoline t = -0.9,
-  distillate t = -0.1);
-- nor is the day before (crude t = -1.1).
+- the five-day return after the release is not related to the surprise (crude t = -1.1, gasoline t = -0.6,
+  distillate t = -0.4);
+- nor is the day before for these three, though crude comes close (t = -1.9). For Cushing stocks it is (t = -2.1).
 
 The figure averages WTI returns, in ex-ante standard deviations, by tercile of the crude surprise. The move happens
 on day 0.
@@ -213,16 +222,16 @@ on day 0.
 
 | Crude stocks vs five-year average | Low third | Middle third | High third |
 |---|---:|---:|---:|
-| WTI per 1 sd surprise (in ex-ante sd) | -0.09 (t = -1.6) | -0.27 (t = -4.1) | -0.23 (t = -3.6) |
+| WTI per 1 sd surprise (in ex-ante sd) | -0.10 (t = -1.9) | -0.31 (t = -4.8) | -0.24 (t = -4.1) |
 
 The interaction term has t = -2.5. When U.S. crude stocks are low, a U.S. build matters less for WTI. One reading,
 not tested here, is that prices are then driven more by global balances than by U.S. stocks. Gasoline and
-distillate show no state dependence (t = 0.1 and 0.5).
+distillate show no state dependence (t = 0.3 and 0.6).
 
 **Release-day volatility.** In daily data, release days carry only a little more than their share of variance:
 
-- in 2004-2019, 24% of WTI variance fell on the 19.5% of days with a release (variance ratio 1.33);
-- in 2020-2026 the ratio was 0.84 for WTI, but 1.38 for ULSD and 1.18 for RBOB;
+- in 2004-2019, 25% of WTI variance fell on the 20.3% of days with a release (variance ratio 1.31);
+- in 2020-2026 the ratio was 0.91 for WTI, but 1.40 for ULSD and 1.20 for RBOB;
 - for Henry Hub on gas-report days the ratio is 1.21.
 
 ### 3. The natural gas Thursday
@@ -261,18 +270,18 @@ against buy and hold (`results/predictability.csv`):
 
 | Stock → future | R² OOS, 4 weeks | CW p | R² OOS, 12 weeks | CW p | SR timing | SR long |
 |---|---:|---:|---:|---:|---:|---:|
-| Crude → WTI | -1.2% | 0.91 | -1.7% | 0.32 | -0.13 | 0.36 |
-| Gasoline → RBOB | +0.7% | 0.04 | -2.0% | 0.44 | 0.27 | 0.62 |
-| Distillate → ULSD | -0.8% | 0.65 | -1.7% | 0.35 | 0.49 | 0.62 |
-| Cushing → WTI-Brent | -0.1% | 0.28 | -1.1% | 0.70 | 0.20 | -0.18 |
+| Crude → WTI | -1.5% | 0.97 | -2.5% | 0.90 | -0.12 | 0.40 |
+| Gasoline → RBOB | -0.4% | 0.03 | -4.8% | 0.37 | 0.75 | 0.64 |
+| Distillate → ULSD | -0.6% | 0.70 | -1.5% | 0.48 | 0.50 | 0.56 |
+| Cushing → WTI-Brent | -0.9% | 0.99 | -3.6% | 0.94 | -0.04 | 0.01 |
 | Gas → Henry Hub | -1.1% | 0.95 | -3.4% | 0.98 | -0.33 | 0.23 |
 
 The theory of storage predicts a negative slope: low stocks, high premium. Over the full sample the slopes are close
 to zero, except for gasoline, where it is positive. The one significant Clark-West result (gasoline, 4 weeks)
-has the wrong sign and disappears at 12 weeks. No timing rule beats holding the future, except the Cushing rule on
-the WTI-Brent spread, whose forecasts are no better than the historical mean (R² -0.1%). Weekly stocks relative to
-their five-year average are known to everyone at the moment they are published, and the futures price absorbs them.
-This is in line with Alquist and Kilian (2010).
+has the wrong sign and disappears at 12 weeks. No timing rule beats holding the future by a margin that matters: only
+the gasoline rule has a higher Sharpe ratio (0.75 against 0.64), and the difference in weekly return has t = 0.3.
+Weekly stocks relative to their five-year average are known to everyone at the moment they are published, and the
+futures price absorbs them. This is in line with Alquist and Kilian (2010).
 
 ## What this means for a portfolio manager
 
@@ -303,6 +312,26 @@ This is in line with Alquist and Kilian (2010).
   flagged.
 - **Back-adjusted futures.** The prices are back-adjusted first-generic futures. The gas strategy assumes trading at
   the settlement and ignores margin financing.
+- **Roll days after April 2024.** WTI, RBOB and ULSD have no return on them, because the EIA no longer publishes the
+  settlements that would fill the gap.
+
+## Corrections
+
+**25 December 2026.** The futures file has no return for WTI, RBOB and ULSD on the first session after a contract
+expires, so the releases on those days were missing. They are now filled from the EIA's settlements (see
+[Data](#data)). The nowcasts, the gas results and the conclusions do not change.
+
+| Result | Before | Now |
+|---|---:|---:|
+| Crude surprise → WTI: % per 1 sd / t / releases | -0.41 / -4.7 / 920 | -0.44 / -5.0 / 996 |
+| Gasoline surprise → RBOB | -0.58 / -6.0 / 890 | -0.62 / -6.4 / 915 |
+| Distillate surprise → ULSD | -0.45 / -4.8 / 972 | -0.45 / -4.9 / 1000 |
+| WTI the day before a crude release: t | -1.1 | -1.9 |
+| Timing RBOB on gasoline stocks, 4 weeks: R² OOS / Sharpe | +0.7% / 0.27 | -0.4% / 0.75 |
+| Timing WTI-Brent on Cushing stocks, 4 weeks: R² OOS / Sharpe | -0.1% / 0.20 | -0.9% / -0.04 |
+
+The gasoline rule changes most. Almost two thirds of that change comes from three weeks in March 2020 in which its
+position flipped, so its new Sharpe ratio is no more reliable than the old one.
 
 ## Usage
 
@@ -320,7 +349,7 @@ Tested with Python 3.13, numpy 2.5, pandas 3.0, scipy 1.18 and matplotlib 3.11.
 
 | Module | Contents |
 |---|---|
-| `data.py` | EIA files with checksums, futures returns |
+| `data.py` | EIA files with checksums, futures returns and the fill of their missing roll days |
 | `calendar.py` | release days and holiday weeks |
 | `nowcast.py` | five-year averages, walk-forward model, accuracy |
 | `events.py` | reactions, joint and state-dependent regressions, drift, release-day returns and volatility, gas strategy |

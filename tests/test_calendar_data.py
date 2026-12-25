@@ -1,4 +1,6 @@
+import numpy as np
 import pandas as pd
+import pytest
 
 from eianews import calendar, data
 
@@ -32,3 +34,25 @@ def test_eia_files_match_checksums_and_are_weekly():
     assert (eia.index.weekday == 4).all()
     assert eia.loc["2026-09-11", "gas"] == 3298.0
     assert eia.loc["2025-04-25", "crude"] == 440408.0
+
+
+def test_roll_returns_are_those_of_one_contract():
+    table = pd.read_csv(data.EIA_DIR / data.ROLL_RETURNS[0], parse_dates=["date"]).set_index(["date", "market"])
+    assert (table[["settlement", "before"]] > 0).all().all() and not table.index.duplicated().any()
+    # 1 March 2022: the April ULSD contract went from 2.931 (contract 2 on 28 February) to 3.151 (contract 1)
+    day = table.loc[(pd.Timestamp("2022-03-01"), "HO1 Comdty")]
+    assert day.kind == "roll" and (day.before, day.settlement) == (2.931, 3.151)
+    returns = data.load_roll_returns()
+    assert returns.loc["2022-03-01", "HO1 Comdty"] == pytest.approx(np.log(3.151 / 2.931))
+    assert returns.abs().max().max() < 0.2
+
+
+def test_repeated_prices_are_filled_and_other_returns_kept(tmp_path):
+    idx = pd.DatetimeIndex(["2022-02-25", "2022-02-28", "2022-03-01", "2022-03-02"])
+    prices = pd.DataFrame({"HO1 Comdty": [100.0, 102.0, 102.0, 110.0], "NG1 Comdty": [50.0, 51.0, 51.0, 52.0]}, index=idx)
+    prices.to_csv(tmp_path / "prices.csv")
+    r = data.load_returns(tmp_path / "prices.csv")
+    # ULSD rolled on 1 March and the EIA has the contract; gas repeats its price and stays missing
+    assert r.loc["2022-03-01", "HO1 Comdty"] == pytest.approx(np.log(3.151 / 2.931))
+    assert np.isnan(r.loc["2022-03-01", "NG1 Comdty"])
+    assert r.loc["2022-03-02", "HO1 Comdty"] == pytest.approx(np.log(110 / 102))

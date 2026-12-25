@@ -81,6 +81,7 @@ def evaluate(eia: pd.DataFrame, returns: pd.DataFrame, stocks=("crude", "gasolin
                 "cw_p": cw_p,
                 "sharpe_timing": weekly.mean() / weekly.std() * np.sqrt(52),
                 "sharpe_long": long.mean() / long.std() * np.sqrt(52),
+                "t_timing_vs_long": stats.mean_test(weekly - long, lags=4)[1],
             }
         )
     return pd.DataFrame(rows), paths

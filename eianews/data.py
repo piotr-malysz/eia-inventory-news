@@ -26,6 +26,8 @@ EIA_FILES = {
     "production": ("PET.WCRFPUS2.W.csv", "76534edd7b1b629d0b35d795e0746baf3d748850da5a272902eba1c10a218da5"),
     "gas": ("NG.NW2_EPG0_SWO_R48_BCF.W.csv", "7af95187f25547a4276c9a61059c06b30dd6e04722535a26ddeba4c384880d06"),
 }
+# settlements behind the returns that the price file lacks, from the EIA's daily futures series (contracts 1 and 2)
+ROLL_RETURNS = ("roll_returns.csv", "d5b5e33886e57e9dd1adc37747f4ae3ce0da03dbd1b8b71c5517b343b469cb26")
 STOCKS = ("crude", "gasoline", "distillate", "cushing", "gas")
 REPORT = {"crude": "petroleum", "gasoline": "petroleum", "distillate": "petroleum", "cushing": "petroleum", "gas": "gas"}
 UNITS = {"crude": "mb", "gasoline": "mb", "distillate": "mb", "cushing": "mb", "gas": "Bcf"}
@@ -79,11 +81,29 @@ def load_eia(directory: Path = EIA_DIR, check: bool = True) -> pd.DataFrame:
     return out
 
 
-def load_returns(path: Path = PRICE_PATH) -> pd.DataFrame:
-    """Daily log returns of the energy futures (first generic, back-adjusted); zero returns treated as stale."""
+def load_roll_returns(directory: Path = EIA_DIR, check: bool = True) -> pd.DataFrame:
+    """Log returns of the days on which the price file repeats a price although the contract moved.
+
+    For WTI, RBOB and ULSD the file has no return on the first session after a contract expires and, mostly before
+    1994, on some days around it. The table holds the EIA's settlement of the contract on such a day and on the
+    session before: contract 1 over contract 2 after an expiry (``kind`` roll), contract 1 over contract 1 otherwise."""
+    fname, digest = ROLL_RETURNS
+    path = Path(directory) / fname
+    if check and sha256(path) != digest:
+        raise ValueError(f"{path} does not match its recorded checksum")
+    table = pd.read_csv(path, parse_dates=["date"])
+    table["ret"] = np.log(table.settlement / table.before)
+    return table.pivot(index="date", columns="market", values="ret")
+
+
+def load_returns(path: Path = PRICE_PATH, directory: Path = EIA_DIR) -> pd.DataFrame:
+    """Daily log returns of the energy futures (first generic, back-adjusted). A repeated price is no return: it is
+    filled from the EIA's settlements where they exist (``load_roll_returns``) and missing otherwise."""
     prices = pd.read_csv(path, index_col=0, parse_dates=True).sort_index()
     prices = prices[[c for c in FUTURES if c in prices.columns]].astype(float)
     prices = prices.where(prices > 0)
     r = np.log(prices).diff().where(prices.notna() & prices.shift(1).notna())
     r = r.where(r != 0.0)
+    known = load_roll_returns(directory).reindex(index=r.index, columns=r.columns)
+    r = known.where(known.notna(), r)
     return r[r.notna().any(axis=1)]
