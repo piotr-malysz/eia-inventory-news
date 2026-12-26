@@ -53,10 +53,24 @@ def test_predictive_forecasts_use_only_realized_targets():
     idx = pd.date_range("2000-01-05", periods=400, freq="W-WED")
     rng = np.random.default_rng(3)
     p = pd.DataFrame({"gap": rng.standard_normal(400), "y": rng.standard_normal(400), "next_week": rng.standard_normal(400)}, index=idx)
-    a = predict.out_of_sample(p, h=20, min_train=200)
-    q = p.copy()
-    q.iloc[300:, q.columns.get_loc("y")] += 100.0
-    b = predict.out_of_sample(q, h=20, min_train=200)
-    t = p.index[304]
-    pd.testing.assert_series_equal(a.model.loc[:t], b.model.loc[:t])
-    assert a.model.loc[p.index[305]] != b.model.loc[p.index[305]]
+    for days, first in ((28, 304), (30, 305)):  # the return of week 300 ends on a release day, or two days after one
+        a = predict.out_of_sample(p.assign(ends=idx + pd.Timedelta(days=days)), min_train=200)
+        q = p.assign(ends=idx + pd.Timedelta(days=days))
+        q.iloc[300:, q.columns.get_loc("y")] += 100.0
+        b = predict.out_of_sample(q, min_train=200)
+        pd.testing.assert_series_equal(a.model.loc[: idx[first - 1]], b.model.loc[: idx[first - 1]])
+        assert a.model.loc[idx[first]] != b.model.loc[idx[first]]
+
+
+def test_the_predictor_is_the_last_number_published_and_a_return_knows_its_last_session():
+    rng = np.random.default_rng(4)
+    weeks = pd.date_range("2008-01-04", "2019-12-27", freq="W-FRI")
+    eia = pd.DataFrame({"crude": 400 + np.cumsum(rng.standard_normal(len(weeks)))}, index=weeks)
+    days = pd.bdate_range("2008-01-01", "2020-03-31").drop(pd.Timestamp("2019-05-27"))
+    returns = pd.DataFrame({"CL1 Comdty": 0.01 * rng.standard_normal(len(days))}, index=days)
+    p = predict.panel(eia, returns, "crude", h=20)
+    # Memorial Day 2019: the report of the week came out on Thursday, so on Wednesday the last number is a week old
+    assert p.gap.loc["2019-05-29"] == p.gap.loc["2019-05-22"] and p.gap.loc["2019-06-05"] != p.gap.loc["2019-05-29"]
+    day = pd.Timestamp("2019-05-22")
+    after = days[days > day][:20]
+    assert p.ends.loc[day] == after[-1] and p.y.loc[day] == pytest.approx(returns.loc[after, "CL1 Comdty"].sum())

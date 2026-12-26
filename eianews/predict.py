@@ -5,6 +5,10 @@ The theory of storage says the risk premium is higher when inventories are low (
 week, at the settlement of the release day, the predictor is the stock just published relative to its five-year
 average; the target is the log return of the matching future over the next ``h`` trading days. Forecasts are
 out of sample: the slope is estimated on an expanding window of past weeks only, starting after ``min_train`` weeks.
+
+Nothing is used before it is known. In a week with a holiday the report may come out a day or two after its usual day,
+so on that day the predictor is still the stock of the week before. And a past return enters the estimation only once
+its last session is over; sixty sessions can take more than twelve weeks.
 """
 
 from __future__ import annotations
@@ -27,10 +31,18 @@ def forward_sum(r: pd.Series, days: pd.DatetimeIndex, h: int) -> pd.Series:
     return pd.Series(out, index=days)
 
 
+def last_session(r: pd.Series, days: pd.DatetimeIndex, h: int) -> pd.Series:
+    """The session on which the return of ``forward_sum`` is complete."""
+    s = r.dropna()
+    pos = s.index.get_indexer(days)
+    return pd.Series([s.index[p + h] if 0 <= p and p + h < len(s) else pd.NaT for p in pos], index=days)
+
+
 def panel(eia: pd.DataFrame, returns: pd.DataFrame, stock: str, h: int = 20) -> pd.DataFrame:
     level = eia[stock].dropna()
     gap = 100 * (level / five_year(level) - 1.0)
     cal = calendar.releases(level.index, REPORT[stock])
+    gap = gap.where(~cal.shifted, gap.shift(1))  # the last number published by the usual release day
     days = pd.DatetimeIndex(cal.release)
     fut = TARGET[stock]
     y = forward_sum(returns[fut[0]], days, h)
@@ -39,16 +51,18 @@ def panel(eia: pd.DataFrame, returns: pd.DataFrame, stock: str, h: int = 20) -> 
     week = forward_sum(returns[fut[0]], days, 5)
     if len(fut) == 2:
         week = week - forward_sum(returns[fut[1]], days, 5)
-    return pd.DataFrame({"gap": gap.to_numpy(), "y": y.to_numpy(), "next_week": week.to_numpy()}, index=days).dropna()
+    ends = pd.concat([last_session(returns[f], days, h) for f in fut], axis=1).max(axis=1)
+    return pd.DataFrame({"gap": gap.to_numpy(), "y": y.to_numpy(), "next_week": week.to_numpy(), "ends": ends.to_numpy()},
+                        index=days).dropna()
 
 
-def out_of_sample(p: pd.DataFrame, h: int = 20, min_train: int = 260) -> pd.DataFrame:
-    """Expanding-window forecasts; a forecast made in week t uses only targets already realized by then."""
-    weeks_ahead = int(np.ceil(h / 5)) + 1  # one spare week for holidays
+def out_of_sample(p: pd.DataFrame, min_train: int = 260) -> pd.DataFrame:
+    """Expanding-window forecasts; a forecast uses only the targets that have ended by its day."""
     x, y = p.gap.to_numpy(), p.y.to_numpy()
+    ended = p.ends.searchsorted(p.index, side="right")  # the targets end in the order of their weeks
     rows = []
     for t in range(min_train, len(p)):
-        known = t - weeks_ahead + 1
+        known = ended[t]
         X = np.column_stack([np.ones(known), x[:known]])
         coef, *_ = np.linalg.lstsq(X, y[:known], rcond=None)
         rows.append((p.index[t], y[t], y[:known].mean(), coef[0] + coef[1] * x[t], coef[1], p.next_week.iloc[t]))
@@ -60,7 +74,7 @@ def evaluate(eia: pd.DataFrame, returns: pd.DataFrame, stocks=("crude", "gasolin
     for stock in stocks:
         p = panel(eia, returns, stock, h)
         full = stats.ols(100 * p.y, p.gap, lags=int(np.ceil(h / 5)) + 2, names=["gap"])
-        oos = out_of_sample(p, h, min_train=260 if stock != "gas" else 156)
+        oos = out_of_sample(p, min_train=260 if stock != "gas" else 156)
         lags = int(np.ceil(h / 5)) + 2
         cw_t, cw_p = stats.clark_west(oos.actual, oos["mean"], oos.model, lags=lags)
         pos = np.sign(oos.model - 0.0)

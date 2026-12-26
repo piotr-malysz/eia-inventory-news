@@ -103,7 +103,8 @@ roll days stay missing, among them nine crude releases.
 - Both reports come out at 10:30 ET, before the 14:30 ET NYMEX settlement, so the release-day settlement-to-settlement
   return contains the news.
 - Weeks with a federal holiday on or before the release day are dropped (14% of petroleum weeks, 17% of gas weeks),
-  so a release-day return is never measured on the wrong day.
+  so a release-day return is never measured on the wrong day. The test of predictability keeps them with the number of
+  the week before, because the new one was not out on the usual day.
 
 ## Design
 
@@ -142,13 +143,13 @@ A surprise is the reported change minus an expectation, divided by its standard 
 
 ### Predictability
 
-- **Predictor and target.** At each release settlement the predictor is the stock just published, as a % deviation
-  from its five-year average. The target is the log return of the matching future over the next 5, 20 or 60 trading
-  days.
+- **Predictor and target.** At each release settlement the predictor is the last stock published, as a % deviation
+  from its five-year average. In a holiday week that is the stock of the week before. The target is the log return of the
+  matching future over the next 5, 20 or 60 trading days.
 - **Matching futures.** Crude → WTI, gasoline → RBOB, distillate → ULSD, gas → Henry Hub, and Cushing → the
   WTI-Brent spread.
-- **Out-of-sample forecasts.** Expanding-window OLS using only targets already realized. Accuracy is the R² against
-  the historical mean, with the Clark-West (2007) test.
+- **Out-of-sample forecasts.** Expanding-window OLS using only targets whose last session is over by the day of the
+  forecast. Accuracy is the R² against the historical mean, with the Clark-West (2007) test.
 - **Trading rule.** Long or short for one week by the sign of the forecast, with costs.
 
 ## Results
@@ -270,16 +271,16 @@ against buy and hold (`results/predictability.csv`):
 
 | Stock → future | R² OOS, 4 weeks | CW p | R² OOS, 12 weeks | CW p | SR timing | SR long |
 |---|---:|---:|---:|---:|---:|---:|
-| Crude → WTI | -1.5% | 0.97 | -2.5% | 0.90 | -0.12 | 0.40 |
-| Gasoline → RBOB | -0.4% | 0.03 | -4.8% | 0.37 | 0.75 | 0.64 |
-| Distillate → ULSD | -0.6% | 0.70 | -1.5% | 0.48 | 0.50 | 0.56 |
-| Cushing → WTI-Brent | -0.9% | 0.99 | -3.6% | 0.94 | -0.04 | 0.01 |
-| Gas → Henry Hub | -1.1% | 0.95 | -3.4% | 0.98 | -0.33 | 0.23 |
+| Crude → WTI | -1.4% | 0.97 | -2.5% | 0.91 | -0.12 | 0.40 |
+| Gasoline → RBOB | -0.4% | 0.03 | -4.8% | 0.38 | 0.82 | 0.64 |
+| Distillate → ULSD | -0.6% | 0.66 | -1.5% | 0.47 | 0.45 | 0.56 |
+| Cushing → WTI-Brent | -0.9% | 0.98 | -3.5% | 0.94 | -0.04 | 0.01 |
+| Gas → Henry Hub | -1.1% | 0.95 | -3.4% | 0.98 | -0.32 | 0.23 |
 
 The theory of storage predicts a negative slope: low stocks, high premium. Over the full sample the slopes are close
 to zero, except for gasoline, where it is positive. The one significant Clark-West result (gasoline, 4 weeks)
 has the wrong sign and disappears at 12 weeks. No timing rule beats holding the future by a margin that matters: only
-the gasoline rule has a higher Sharpe ratio (0.75 against 0.64), and the difference in weekly return has t = 0.3.
+the gasoline rule has a higher Sharpe ratio (0.82 against 0.64), and the difference in weekly return has t = 0.4.
 Weekly stocks relative to their five-year average are known to everyone at the moment they are published, and the
 futures price absorbs them. This is in line with Alquist and Kilian (2010).
 
@@ -308,7 +309,7 @@ futures price absorbs them. This is in line with Alquist and Kilian (2010).
   petroleum data are rarely revised. Gas storage is occasionally reclassified.
 - **Short gas history and no weather.** The gas storage series used here starts in 2010, and weather data are not
   used. That is why the gas nowcast is far from the market's expectation.
-- **Calendar.** Holiday weeks are dropped. Unscheduled delays, for example from government shutdowns, are not
+- **Calendar.** Holiday weeks are dropped from the event study. Unscheduled delays, for example from government shutdowns, are not
   flagged.
 - **Back-adjusted futures.** The prices are back-adjusted first-generic futures. The gas strategy assumes trading at
   the settlement and ignores margin financing.
@@ -316,6 +317,12 @@ futures price absorbs them. This is in line with Alquist and Kilian (2010).
   settlements that would fill the gap.
 
 ## Corrections
+
+**26 December 2026.** Two dates in the test of predictability were wrong. In holiday weeks it used a stock on the
+usual release day although the report came out later, and 220 of the 5,137 forecasts over 60 sessions had learned
+from returns that were still running. Now a number or a return is used only once it is known. No conclusion changed:
+the R² moved by at most 0.1 percentage points, and the Sharpe ratio of timing RBOB over 4 weeks went from 0.75 to
+0.82. The nowcasts, the reactions and the gas results are not affected.
 
 **25 December 2026.** The futures file has no return for WTI, RBOB and ULSD on the first session after a contract
 expires, so the releases on those days were missing. They are now filled from the EIA's settlements (see
