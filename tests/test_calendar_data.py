@@ -21,6 +21,16 @@ def test_holiday_weeks_are_flagged():
     assert not _one("2024-11-22", "petroleum").shifted  # Wednesday release before Thanksgiving
 
 
+def test_reports_that_moved_without_a_holiday_are_flagged():
+    for week, report, late in (("2012-10-26", "petroleum", True), ("2018-11-30", "petroleum", True), ("2025-12-19", "petroleum", True),
+                               ("2023-11-03", "gas", True), ("2020-12-18", "gas", False), ("2025-01-03", "gas", False)):
+        row = _one(week, report)
+        assert row.shifted and row.late == late  # an early number was already known on the usual day
+    assert not _one("2025-01-03", "petroleum").shifted  # the petroleum report of that week was not moved
+    both = _one("2023-11-10", "gas")  # two reports on the usual day
+    assert both.double and not both.shifted and not both.late
+
+
 def test_release_days_drop_shifted():
     weeks = pd.date_range("2024-01-05", "2024-12-27", freq="W-FRI")
     days = calendar.release_days(weeks, "petroleum")

@@ -42,7 +42,7 @@ def event_table(nowcasts: dict, returns: pd.DataFrame, start: str, end: str | No
     for stock, n in nowcasts.items():
         cal = calendar.releases(n.index, REPORT[stock])
         t = n.join(cal)
-        t = t[(~t.shifted) & (t.release >= pd.Timestamp(start))]
+        t = t[~t.shifted & ~t.double & (t.release >= pd.Timestamp(start))]
         if end is not None:
             t = t[t.release <= pd.Timestamp(end)]
         for e in EXPECTATIONS:
@@ -131,7 +131,7 @@ def calendar_days(start: str, end: str, report: str) -> pd.DataFrame:
 
 
 def day_effects(returns: pd.DataFrame, futures, report: str, start: str, end: str, periods: dict | None = None) -> pd.DataFrame:
-    """Mean return and variance on release days vs all other days (holiday weeks dropped from both)."""
+    """Mean return and variance on release days vs all other days (weeks with a moved report dropped from both)."""
     cal = calendar_days(start, end, report)
     rel = pd.DatetimeIndex(cal.release[~cal.shifted])
     moved = pd.DatetimeIndex(cal.release[cal.shifted])

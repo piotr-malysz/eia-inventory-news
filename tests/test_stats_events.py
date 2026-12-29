@@ -52,7 +52,7 @@ def test_day_effects_find_a_release_day_drop():
 def test_predictive_forecasts_use_only_realized_targets():
     idx = pd.date_range("2000-01-05", periods=400, freq="W-WED")
     rng = np.random.default_rng(3)
-    p = pd.DataFrame({"gap": rng.standard_normal(400), "y": rng.standard_normal(400), "next_week": rng.standard_normal(400)}, index=idx)
+    p = pd.DataFrame({"gap": rng.standard_normal(400), "y": rng.standard_normal(400), "held": rng.standard_normal(400)}, index=idx)
     for days, first in ((28, 304), (30, 305)):  # the return of week 300 ends on a release day, or two days after one
         a = predict.out_of_sample(p.assign(ends=idx + pd.Timedelta(days=days)), min_train=200)
         q = p.assign(ends=idx + pd.Timedelta(days=days))
@@ -74,3 +74,14 @@ def test_the_predictor_is_the_last_number_published_and_a_return_knows_its_last_
     day = pd.Timestamp("2019-05-22")
     after = days[days > day][:20]
     assert p.ends.loc[day] == after[-1] and p.y.loc[day] == pytest.approx(returns.loc[after, "CL1 Comdty"].sum())
+
+
+def test_positions_are_held_until_the_next_decision():
+    days = pd.bdate_range("2024-05-01", "2024-07-31").drop(pd.Timestamp("2024-05-27"))
+    r = pd.Series(0.01 * np.random.default_rng(5).standard_normal(len(days)), index=days)
+    wednesdays = days[days.weekday == 2][:-2]
+    held = predict.until_next(r, wednesdays)
+    assert held.loc["2024-05-22"] == pytest.approx(np.expm1(r.loc["2024-05-23":"2024-05-29"].sum()))  # four sessions
+    # one after another the positions earn every session once, the last one five
+    whole = r.loc[wednesdays[0] + pd.Timedelta(days=1) : wednesdays[-1] + pd.Timedelta(days=7)]
+    assert (1 + held).prod() == pytest.approx(np.exp(whole.sum()))

@@ -16,12 +16,12 @@ Walk-forward nowcasts 1995-2026; release-day reactions of WTI, Brent, RBOB, ULSD
 | Measure | Result |
 |---|---|
 | Nowcast RMSE against the five-year average | 2-21 % lower for every stock |
-| Release-day move per standard deviation of surprise: crude → WTI / gasoline → RBOB / distillate → ULSD | 0.44 % (t = -5.0) / 0.62 % / 0.45 % |
-| Crude R² by expectation: no change / five-year average / model | 0.9 % / 1.5 % / 2.4 % |
+| Release-day move per standard deviation of surprise: crude → WTI / gasoline → RBOB / distillate → ULSD | 0.43 % (t = -5.0) / 0.63 % / 0.45 % |
+| Crude R² by expectation: no change / five-year average / model | 0.9 % / 1.4 % / 2.3 % |
 | Drift in the five days after the release | none significant |
 | Inventories relative to normal as a predictor at 1, 4 or 12 weeks, out of sample | none |
-| Henry Hub on storage-report days, 2002-2026 | -0.38 % a day (t = -3.2), all of its negative return |
-| Short gas on report days, Sharpe after costs: 2002-2019 / 2020-2026 | 0.62 / 0.21 (t = 0.5) |
+| Henry Hub on storage-report days, 2002-2026 | -0.37 % a day (t = -3.1), all of its negative return |
+| Short gas on report days, Sharpe after costs: 2002-2019 / 2020-2026 | 0.62 / 0.19 (t = 0.5) |
 
 A U.S. crude surprise moves Brent and European gasoil 79-85 % as much as WTI, and the distillate surprise moves gasoil
 as much as ULSD, so hedges and spreads should be sized for it. The gas Thursday kept its sign after it was published
@@ -40,7 +40,8 @@ as much as ULSD, so hedges and spreads should be sized for it. The gas Thursday 
 - **Nowcasts:** each week before the release, a walk-forward statistical model against the five-year average, scored
   by RMSE with Diebold-Mariano tests.
 - **Event study:** settlement-to-settlement returns on release days (both reports come out at 10:30 ET, before the
-  14:30 ET settlement), cross-market and state-dependent regressions, drift before and after; holiday weeks dropped.
+  14:30 ET settlement), cross-market and state-dependent regressions, drift before and after; weeks in which the
+  report moved (holidays, storms, system failures) are dropped.
 - **Predictability:** the gas report-day pattern before and after its publication, and inventories relative to normal
   as an out-of-sample return predictor (Clark-West).
 

@@ -10,7 +10,8 @@ Four expectations of the change ``y_w = stock_w - stock_{w-1}``:
   average, two annual Fourier terms and, for petroleum, last week's refinery utilization and its change. It is
   re-estimated every 52 weeks on the previous 520 weeks and only predicts weeks after its estimation window.
 
-Everything on the right-hand side is published before the release of week ``w``.
+Everything on the right-hand side is published before the release of week ``w``. The few weeks in which two reports came
+out together are the exception, so they are not scored.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from . import calendar
 from .data import REPORT, STOCKS
 
 EXPECTATIONS = ("zero", "last", "five_year", "model")
@@ -81,11 +83,15 @@ def all_nowcasts(eia: pd.DataFrame, stocks=STOCKS) -> dict[str, pd.DataFrame]:
 
 
 def evaluate(nowcasts: dict, start: str | None = None, reference: str = "five_year") -> pd.DataFrame:
-    """RMSE and MAE of each expectation, relative RMSE and Diebold-Mariano t against ``reference``, sign hit rate."""
+    """RMSE and MAE of each expectation, relative RMSE and Diebold-Mariano t against ``reference``, sign hit rate.
+
+    Weeks whose report came out together with the one before are left out: their expectations use a number that was not
+    published yet."""
     from .stats import diebold_mariano
 
     rows = []
     for stock, n in nowcasts.items():
+        n = n[~calendar.releases(n.index, REPORT[stock]).double]
         if start is not None:
             n = n.loc[start:]
         for e in EXPECTATIONS:

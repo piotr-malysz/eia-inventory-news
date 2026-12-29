@@ -6,9 +6,9 @@ week, at the settlement of the release day, the predictor is the stock just publ
 average; the target is the log return of the matching future over the next ``h`` trading days. Forecasts are
 out of sample: the slope is estimated on an expanding window of past weeks only, starting after ``min_train`` weeks.
 
-Nothing is used before it is known. In a week with a holiday the report may come out a day or two after its usual day,
-so on that day the predictor is still the stock of the week before. And a past return enters the estimation only once
-its last session is over; sixty sessions can take more than twelve weeks.
+Nothing is used before it is known. When a report comes out after its usual day, because of a holiday or for another
+reason, the predictor on that day is still the stock of the week before. And a past return enters the estimation only
+once its last session is over; sixty sessions can take more than twelve weeks.
 """
 
 from __future__ import annotations
@@ -38,22 +38,34 @@ def last_session(r: pd.Series, days: pd.DatetimeIndex, h: int) -> pd.Series:
     return pd.Series([s.index[p + h] if 0 <= p and p + h < len(s) else pd.NaT for p in pos], index=days)
 
 
+def until_next(r: pd.Series, days: pd.DatetimeIndex) -> pd.Series:
+    """What a position earns that is held from the settlement of each day to the settlement of the next one in ``days``.
+
+    Holidays make some weeks shorter than five sessions, so a fixed five would count some sessions twice. The last
+    position is held for five."""
+    s = r.dropna()
+    start = s.index.get_indexer(days)
+    end = np.append(start[1:], min(start[-1] + 5, len(s) - 1))
+    c = np.cumsum(s.to_numpy())
+    return pd.Series(np.expm1(c[end] - c[start]), index=days)
+
+
 def panel(eia: pd.DataFrame, returns: pd.DataFrame, stock: str, h: int = 20) -> pd.DataFrame:
     level = eia[stock].dropna()
     gap = 100 * (level / five_year(level) - 1.0)
     cal = calendar.releases(level.index, REPORT[stock])
-    gap = gap.where(~cal.shifted, gap.shift(1))  # the last number published by the usual release day
+    gap = gap.where(~cal.late, gap.shift(1))  # the last number published by the usual release day
     days = pd.DatetimeIndex(cal.release)
     fut = TARGET[stock]
     y = forward_sum(returns[fut[0]], days, h)
     if len(fut) == 2:
         y = y - forward_sum(returns[fut[1]], days, h)
-    week = forward_sum(returns[fut[0]], days, 5)
-    if len(fut) == 2:
-        week = week - forward_sum(returns[fut[1]], days, 5)
     ends = pd.concat([last_session(returns[f], days, h) for f in fut], axis=1).max(axis=1)
-    return pd.DataFrame({"gap": gap.to_numpy(), "y": y.to_numpy(), "next_week": week.to_numpy(), "ends": ends.to_numpy()},
-                        index=days).dropna()
+    p = pd.DataFrame({"gap": gap.to_numpy(), "y": y.to_numpy(), "ends": ends.to_numpy()}, index=days).dropna()
+    p["held"] = until_next(returns[fut[0]], p.index)
+    if len(fut) == 2:
+        p["held"] -= until_next(returns[fut[1]], p.index)  # the same amount in both legs
+    return p
 
 
 def out_of_sample(p: pd.DataFrame, min_train: int = 260) -> pd.DataFrame:
@@ -65,8 +77,8 @@ def out_of_sample(p: pd.DataFrame, min_train: int = 260) -> pd.DataFrame:
         known = ended[t]
         X = np.column_stack([np.ones(known), x[:known]])
         coef, *_ = np.linalg.lstsq(X, y[:known], rcond=None)
-        rows.append((p.index[t], y[t], y[:known].mean(), coef[0] + coef[1] * x[t], coef[1], p.next_week.iloc[t]))
-    return pd.DataFrame(rows, columns=["date", "actual", "mean", "model", "slope", "next_week"]).set_index("date")
+        rows.append((p.index[t], y[t], y[:known].mean(), coef[0] + coef[1] * x[t], coef[1], p.held.iloc[t]))
+    return pd.DataFrame(rows, columns=["date", "actual", "mean", "model", "slope", "held"]).set_index("date")
 
 
 def evaluate(eia: pd.DataFrame, returns: pd.DataFrame, stocks=("crude", "gasoline", "distillate", "cushing", "gas"), h: int = 20, cost_bp: float = 3.0) -> tuple[pd.DataFrame, dict]:
@@ -78,8 +90,8 @@ def evaluate(eia: pd.DataFrame, returns: pd.DataFrame, stocks=("crude", "gasolin
         lags = int(np.ceil(h / 5)) + 2
         cw_t, cw_p = stats.clark_west(oos.actual, oos["mean"], oos.model, lags=lags)
         pos = np.sign(oos.model - 0.0)
-        weekly = pos * np.expm1(oos.next_week) - 1e-4 * cost_bp * pos.diff().abs().fillna(1.0) * (1 if len(TARGET[stock]) == 1 else 2)
-        long = np.expm1(oos.next_week)
+        weekly = pos * oos.held - 1e-4 * cost_bp * pos.diff().abs().fillna(1.0) * len(TARGET[stock])
+        long = oos.held
         paths[stock] = pd.DataFrame({"timing": weekly, "long": long})
         rows.append(
             {

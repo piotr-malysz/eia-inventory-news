@@ -21,19 +21,19 @@ energy markets. This project asks four questions a portfolio manager on an energ
 
 **Answer in one paragraph.**
 - **The news moves prices, the same day.** A model nowcast beats the five-year average for every stock (RMSE 2-21%
-  lower). One standard deviation of crude surprise moves WTI by 0.44% on the release day (t = -5.0). Gasoline moves
-  RBOB by 0.62% and distillate moves ULSD by 0.45%. The crude surprise moves Brent and European gasoil 79-85% as much
+  lower). One standard deviation of crude surprise moves WTI by 0.43% on the release day (t = -5.0). Gasoline moves
+  RBOB by 0.63% and distillate moves ULSD by 0.45%. The crude surprise moves Brent and European gasoil 79-85% as much
   as WTI, and the distillate surprise moves gasoil as much as ULSD.
 - **The better the expectation, the more of the move it explains.** For crude the R² rises from 0.9% (no change) to
-  1.5% (five-year average) to 2.4% (model). That is the measurement-error point of Halova, Kurov and Kucher (2014).
+  1.4% (five-year average) to 2.3% (model). That is the measurement-error point of Halova, Kurov and Kucher (2014).
   Even so, more than 90% of the release-day move is not explained, because traders hold better expectations
   (analyst surveys, the API report the evening before).
 - **Nothing is left to trade afterwards.** There is no significant drift in the five days after the release.
   Inventory levels relative to the five-year average do not predict returns out of sample at one, four or twelve
   weeks.
-- **One pattern remains.** Henry Hub futures lose 0.38% per storage-report day (t = -3.2, 2002-2026), which is all of
+- **One pattern remains.** Henry Hub futures lose 0.37% per storage-report day (t = -3.1, 2002-2026), which is all of
   their negative return. Shorting gas only on report days earned a Sharpe ratio of 0.62 after costs in 2002-2019. In
-  2020-2026, after the pattern was published, it is the same sign but much weaker (Sharpe 0.21, t = 0.5).
+  2020-2026, after the pattern was published, it is the same sign but much weaker (Sharpe 0.19, t = 0.5).
 
 ## What the literature says, and what is left open
 
@@ -102,9 +102,14 @@ roll days stay missing, among them nine crude releases.
 - Petroleum: Wednesday for the week ending the previous Friday. Gas: Thursday.
 - Both reports come out at 10:30 ET, before the 14:30 ET NYMEX settlement, so the release-day settlement-to-settlement
   return contains the news.
-- Weeks with a federal holiday on or before the release day are dropped (14% of petroleum weeks, 17% of gas weeks),
-  so a release-day return is never measured on the wrong day. The test of predictability keeps them with the number of
-  the week before, because the new one was not out on the usual day.
+- Weeks with a federal holiday on or before the release day are dropped. So are ten reports that moved for another
+  reason: snow, Hurricane Sandy, days of mourning, closed offices, or trouble with the EIA's computers. `calendar.py`
+  lists them with the day on which they came out. Together that is 14% of petroleum weeks and 18% of gas weeks.
+- Two petroleum reports and one gas report came out on the usual day together with the late one of the week before.
+  The expectation would have needed a number that was not out yet, so these weeks are left out of the nowcast scores
+  and of the regressions on the surprise.
+- The test of predictability keeps all weeks. Where the new number may not have been out on the usual day, it uses the
+  one of the week before.
 
 ## Design
 
@@ -144,13 +149,14 @@ A surprise is the reported change minus an expectation, divided by its standard 
 ### Predictability
 
 - **Predictor and target.** At each release settlement the predictor is the last stock published, as a % deviation
-  from its five-year average. In a holiday week that is the stock of the week before. The target is the log return of the
-  matching future over the next 5, 20 or 60 trading days.
+  from its five-year average. In a holiday week, or when the report was late, that is the stock of the week before.
+  The target is the log return of the matching future over the next 5, 20 or 60 trading days.
 - **Matching futures.** Crude → WTI, gasoline → RBOB, distillate → ULSD, gas → Henry Hub, and Cushing → the
   WTI-Brent spread.
 - **Out-of-sample forecasts.** Expanding-window OLS using only targets whose last session is over by the day of the
   forecast. Accuracy is the R² against the historical mean, with the Clark-West (2007) test.
-- **Trading rule.** Long or short for one week by the sign of the forecast, with costs.
+- **Trading rule.** Long or short by the sign of the forecast, held from one release day to the next, with a cost of
+  3 bp per side. WTI against Brent is traded with the same amount in both.
 
 ## Results
 
@@ -160,11 +166,11 @@ A surprise is the reported change minus an expectation, divided by its standard 
 
 | Stock | Weeks (from) | RMSE, five-year average | RMSE, model | Model vs five-year | DM t | Sign hit, model |
 |---|---|---:|---:|---:|---:|---:|
-| Crude (mb) | 1,610 (1995) | 4.48 | 4.17 | -7.0% | 4.8 | 64.7% |
-| Gasoline (mb) | 1,393 (2000) | 2.44 | 2.33 | -4.5% | 3.5 | 67.8% |
-| Distillate (mb) | 1,610 (1995) | 2.13 | 2.07 | -2.5% | 1.6 | 70.2% |
-| Cushing (mb) | 649 (2014) | 1.51 | 1.20 | -21.0% | 4.6 | 65.6% |
-| Natural gas (Bcf) | 454 (2018) | 44.5 | 41.3 | -7.2% | 2.4 | 94.3% |
+| Crude (mb) | 1,608 (1995) | 4.48 | 4.17 | -6.9% | 4.7 | 64.7% |
+| Gasoline (mb) | 1,391 (2000) | 2.44 | 2.33 | -4.5% | 3.4 | 67.8% |
+| Distillate (mb) | 1,608 (1995) | 2.13 | 2.07 | -2.5% | 1.6 | 70.3% |
+| Cushing (mb) | 647 (2014) | 1.51 | 1.20 | -20.9% | 4.6 | 65.5% |
+| Natural gas (Bcf) | 453 (2018) | 44.6 | 41.3 | -7.4% | 2.4 | 94.3% |
 
 - **Last week's change is a poor forecast.** It is worse than assuming no change for crude, gasoline and
   distillate.
@@ -181,31 +187,31 @@ A surprise is the reported change minus an expectation, divided by its standard 
 
 | Surprise → future | Return per 1 sd | t | R² (no change) | R² (five-year) | R² (model) | Releases |
 |---|---:|---:|---:|---:|---:|---:|
-| Crude → WTI | -0.44% | -5.0 | 0.9% | 1.5% | 2.4% | 996 |
-| Gasoline → RBOB | -0.62% | -6.4 | 3.1% | 5.5% | 5.1% | 915 |
-| Distillate → ULSD | -0.45% | -4.9 | 2.2% | 2.9% | 3.2% | 1000 |
-| Cushing → WTI | -0.06% | -0.5 | 0.5% | 0.7% | 0.0% | 538 |
-| Gas → Henry Hub | -0.23% | -1.1 | 0.0% | 0.2% | 0.3% | 362 |
+| Crude → WTI | -0.43% | -5.0 | 0.9% | 1.4% | 2.3% | 989 |
+| Gasoline → RBOB | -0.63% | -6.5 | 3.2% | 5.6% | 5.2% | 909 |
+| Distillate → ULSD | -0.45% | -4.8 | 2.2% | 2.8% | 3.2% | 993 |
+| Cushing → WTI | -0.05% | -0.4 | 0.5% | 0.8% | 0.0% | 533 |
+| Gas → Henry Hub | -0.25% | -1.2 | 0.0% | 0.2% | 0.4% | 358 |
 
 **All three petroleum surprises together**, model expectation (`results/joint_petroleum.csv`):
 
 | Future | Crude | t | Gasoline | t | Distillate | t | R² |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| WTI | -0.44 | -5.0 | -0.11 | -1.0 | 0.11 | 0.7 | 2.6% |
-| Brent | -0.35 | -4.4 | -0.15 | -1.7 | -0.08 | -0.9 | 2.7% |
-| RBOB | -0.20 | -2.2 | -0.65 | -6.5 | 0.11 | 0.7 | 5.8% |
-| ULSD | -0.25 | -3.1 | -0.09 | -1.0 | -0.42 | -4.1 | 4.4% |
-| Gasoil | -0.37 | -5.5 | -0.08 | -1.1 | -0.41 | -4.9 | 6.9% |
+| WTI | -0.43 | -4.9 | -0.12 | -1.1 | 0.11 | 0.7 | 2.6% |
+| Brent | -0.34 | -4.3 | -0.16 | -1.8 | -0.08 | -0.8 | 2.6% |
+| RBOB | -0.19 | -2.0 | -0.66 | -6.6 | 0.11 | 0.7 | 5.9% |
+| ULSD | -0.25 | -3.0 | -0.10 | -1.0 | -0.42 | -4.0 | 4.3% |
+| Gasoil | -0.37 | -5.4 | -0.09 | -1.1 | -0.42 | -4.9 | 6.9% |
 
 - **Each product reacts to its own stocks.**
 - **Crude stocks move everything.** Brent and ICE gasoil react to U.S. crude 79-85% as much as WTI does.
 - **U.S. distillate stocks move European diesel (gasoil) as much as ULSD.**
-- **Cushing stocks add nothing once total crude is known.** The Cushing coefficient in WTI is 0.02 (t = 0.2) in
+- **Cushing stocks add nothing once total crude is known.** The Cushing coefficient in WTI is 0.03 (t = 0.2) in
   `results/joint_petroleum_cushing.csv`.
 - **The better the expectation, the larger the explained share.** For crude and distillate the model gives the
   highest R². For gasoline the five-year average and the model are close.
-- **Gas is the exception.** The model surprise barely moves Henry Hub on the day (t = -1.1), but it is correlated
-  with the return of the *previous* day (-0.44% per sd, t = -2.0). The market already knew most of what our model
+- **Gas is the exception.** The model surprise barely moves Henry Hub on the day (t = -1.2), but it is correlated
+  with the return of the *previous* day (-0.51% per sd, t = -2.4). The market already knew most of what our model
   calls a surprise: it was in the weather.
 
 ![Event paths](results/event_paths.png)
@@ -213,8 +219,8 @@ A surprise is the reported change minus an expectation, divided by its standard 
 **Before and after.** The release-day reaction does not continue:
 
 - the five-day return after the release is not related to the surprise (crude t = -1.1, gasoline t = -0.6,
-  distillate t = -0.4);
-- nor is the day before for these three, though crude comes close (t = -1.9). For Cushing stocks it is (t = -2.1).
+  distillate t = -0.3);
+- nor is the day before for these three, though crude comes close (t = -1.8). For Cushing stocks it is (t = -2.1).
 
 The figure averages WTI returns, in ex-ante standard deviations, by tercile of the crude surprise. The move happens
 on day 0.
@@ -223,17 +229,17 @@ on day 0.
 
 | Crude stocks vs five-year average | Low third | Middle third | High third |
 |---|---:|---:|---:|
-| WTI per 1 sd surprise (in ex-ante sd) | -0.10 (t = -1.9) | -0.31 (t = -4.8) | -0.24 (t = -4.1) |
+| WTI per 1 sd surprise (in ex-ante sd) | -0.09 (t = -1.6) | -0.32 (t = -4.9) | -0.24 (t = -4.1) |
 
-The interaction term has t = -2.5. When U.S. crude stocks are low, a U.S. build matters less for WTI. One reading,
+The interaction term has t = -2.6. When U.S. crude stocks are low, a U.S. build matters less for WTI. One reading,
 not tested here, is that prices are then driven more by global balances than by U.S. stocks. Gasoline and
-distillate show no state dependence (t = 0.3 and 0.6).
+distillate show no state dependence (t = 0.2 and 0.6).
 
 **Release-day volatility.** In daily data, release days carry only a little more than their share of variance:
 
 - in 2004-2019, 25% of WTI variance fell on the 20.3% of days with a release (variance ratio 1.31);
-- in 2020-2026 the ratio was 0.91 for WTI, but 1.40 for ULSD and 1.20 for RBOB;
-- for Henry Hub on gas-report days the ratio is 1.21.
+- in 2020-2026 the ratio was 0.92 for WTI, but 1.40 for ULSD and 1.20 for RBOB;
+- for Henry Hub on gas-report days the ratio is 1.22.
 
 ### 3. The natural gas Thursday
 
@@ -241,9 +247,9 @@ distillate show no state dependence (t = 0.3 and 0.6).
 
 | Period | Mean return, report days | Mean return, other days | t (difference) | Report days |
 |---|---:|---:|---:|---:|
-| 2002-2019 | -0.40% | -0.01% | -3.0 | 762 |
-| 2020-2026 | -0.30% | +0.03% | -1.2 | 279 |
-| 2002-2026 | -0.38% | 0.00% | -3.2 | 1,041 |
+| 2002-2019 | -0.41% | -0.01% | -3.1 | 761 |
+| 2020-2026 | -0.29% | +0.03% | -1.1 | 276 |
+| 2002-2026 | -0.37% | 0.00% | -3.1 | 1,037 |
 
 Over 2002-2026 the whole cumulative return of front-month Henry Hub futures comes from report days. The front month
 loses on average through the roll in contango, and the other four days of the week add up to nothing. Thursday is the
@@ -254,13 +260,13 @@ separated from a Thursday effect. Prokopczuk et al. do that intraday and find ha
 
 | Period | Cost per side | Annual return | Volatility | Sharpe | t |
 |---|---:|---:|---:|---:|---:|
-| 2002-2019 | 0 bp | 13.6% | 21.7% | 0.70 | 2.9 |
-| 2002-2019 | 2 bp | 11.7% | 21.7% | 0.62 | 2.6 |
-| 2020-2026 | 0 bp | 2.8% | 31.2% | 0.27 | 0.7 |
-| 2020-2026 | 2 bp | 1.0% | 31.2% | 0.21 | 0.5 |
+| 2002-2019 | 0 bp | 13.7% | 21.7% | 0.70 | 2.9 |
+| 2002-2019 | 2 bp | 11.8% | 21.7% | 0.62 | 2.6 |
+| 2020-2026 | 0 bp | 2.2% | 31.2% | 0.25 | 0.6 |
+| 2020-2026 | 2 bp | 0.4% | 31.2% | 0.19 | 0.5 |
 | Buy and hold, 2002-2026 | 0 bp | -21.2% | 56.1% | -0.15 | -0.7 |
 
-After publication the report-day mean is still negative and of a similar size (-0.30%). Gas volatility rose so much
+After publication the report-day mean is still negative, though smaller (-0.29%). Gas volatility rose so much
 that the strategy's Sharpe ratio fell by two thirds and is no longer significant. It is the only predictable
 component of energy prices found here, and it is a weak one now.
 
@@ -271,16 +277,16 @@ against buy and hold (`results/predictability.csv`):
 
 | Stock → future | R² OOS, 4 weeks | CW p | R² OOS, 12 weeks | CW p | SR timing | SR long |
 |---|---:|---:|---:|---:|---:|---:|
-| Crude → WTI | -1.4% | 0.97 | -2.5% | 0.91 | -0.12 | 0.40 |
-| Gasoline → RBOB | -0.4% | 0.03 | -4.8% | 0.38 | 0.82 | 0.64 |
-| Distillate → ULSD | -0.6% | 0.66 | -1.5% | 0.47 | 0.45 | 0.56 |
-| Cushing → WTI-Brent | -0.9% | 0.98 | -3.5% | 0.94 | -0.04 | 0.01 |
-| Gas → Henry Hub | -1.1% | 0.95 | -3.4% | 0.98 | -0.32 | 0.23 |
+| Crude → WTI | -1.4% | 0.97 | -2.5% | 0.91 | -0.08 | 0.35 |
+| Gasoline → RBOB | -0.5% | 0.03 | -4.9% | 0.38 | 0.80 | 0.55 |
+| Distillate → ULSD | -0.6% | 0.66 | -1.5% | 0.47 | 0.38 | 0.44 |
+| Cushing → WTI-Brent | -0.9% | 0.98 | -3.5% | 0.94 | -0.01 | -0.02 |
+| Gas → Henry Hub | -1.1% | 0.95 | -3.4% | 0.98 | -0.14 | 0.09 |
 
 The theory of storage predicts a negative slope: low stocks, high premium. Over the full sample the slopes are close
 to zero, except for gasoline, where it is positive. The one significant Clark-West result (gasoline, 4 weeks)
 has the wrong sign and disappears at 12 weeks. No timing rule beats holding the future by a margin that matters: only
-the gasoline rule has a higher Sharpe ratio (0.82 against 0.64), and the difference in weekly return has t = 0.4.
+the gasoline rule has a clearly higher Sharpe ratio (0.80 against 0.55), and the difference in return has t = 0.6.
 Weekly stocks relative to their five-year average are known to everyone at the moment they are published, and the
 futures price absorbs them. This is in line with Alquist and Kilian (2010).
 
@@ -309,14 +315,31 @@ futures price absorbs them. This is in line with Alquist and Kilian (2010).
   petroleum data are rarely revised. Gas storage is occasionally reclassified.
 - **Short gas history and no weather.** The gas storage series used here starts in 2010, and weather data are not
   used. That is why the gas nowcast is far from the market's expectation.
-- **Calendar.** Holiday weeks are dropped from the event study. Unscheduled delays, for example from government shutdowns, are not
-  flagged.
+- **Calendar.** The list of reports that moved without a holiday comes from the EIA's schedules and notices and from
+  the press. It may not be complete, above all for the early years.
 - **Back-adjusted futures.** The prices are back-adjusted first-generic futures. The gas strategy assumes trading at
   the settlement and ignores margin financing.
 - **Roll days after April 2024.** WTI, RBOB and ULSD have no return on them, because the EIA no longer publishes the
   settlements that would fill the gap.
 
 ## Corrections
+
+**29 December 2026.** Two mistakes in the use of dates.
+- Reports that moved without a holiday were treated as if they had come out on the usual day. The petroleum report due
+  on 24 December 2025, for example, came out on the 29th. These weeks are now flagged (see [Data](#data)).
+- The weekly timing rule earned five sessions after every decision, although the next decision often came after four.
+  Some sessions around holidays were counted twice and some not at all. A position is now held until the next decision,
+  and so is the future it is compared with.
+
+No conclusion changed. The Sharpe ratios of the timing rules and of holding the futures moved most:
+
+| Result | Before | Now |
+|---|---:|---:|
+| Crude surprise → WTI: % per 1 sd / t / releases | -0.44 / -5.0 / 996 | -0.43 / -5.0 / 989 |
+| Short gas on report days after costs, 2020-2026: Sharpe | 0.21 | 0.19 |
+| RBOB, 4 weeks: Sharpe of timing / of holding | 0.82 / 0.64 | 0.80 / 0.55 |
+| ULSD, 4 weeks: Sharpe of timing / of holding | 0.45 / 0.56 | 0.38 / 0.44 |
+| Henry Hub, 4 weeks: Sharpe of timing / of holding | -0.32 / 0.23 | -0.14 / 0.09 |
 
 **26 December 2026.** Two dates in the test of predictability were wrong. In holiday weeks it used a stock on the
 usual release day although the report came out later, and 220 of the 5,137 forecasts over 60 sessions had learned
