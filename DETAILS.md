@@ -89,6 +89,13 @@ ICE gasoil and Henry Hub gas. They come from Artur Sepp's
 [TrendFollowingSystems](https://github.com/ArturSepp/TrendFollowingSystems) repository, downloaded at run time from
 a pinned commit with a SHA-256 check (not redistributed), and run to 10 July 2026.
 
+**The file was withdrawn.** On 5 December 2026 version 2.0.0 of TrendFollowingSystems [removed its historical market
+data](https://github.com/ArturSepp/TrendFollowingSystems/blob/main/CHANGELOG.md) and asks users to bring their own
+licensed files. The pinned commit is no longer on any branch or tag of that repository. It could still be downloaded on
+2 January 2027, but that can end at any time. The code looks for `data/tf_system_data_prices.csv` first and uses it if
+its SHA-256 hash is `454c0292dea4d817526042ff10db9e7b35b6c5c1ebb210f97ca97a449a739ace`. The EIA's own data are in
+`data/eia/`, and the tests need no price file. The file is not in this repository and is not passed on.
+
 **Roll days.** On the first session after a contract expires the file repeats the last price for WTI, RBOB and ULSD, so
 the return of that day is missing. Without it, 76 crude, 25 gasoline and 28 distillate releases since 2004 would fall
 out of the regressions. The return is computed from the EIA's daily futures settlements: contract 1 on the day over

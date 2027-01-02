@@ -58,3 +58,8 @@ prices come from Artur Sepp's [TrendFollowingSystems](https://github.com/ArturSe
 at run time from a pinned commit and not redistributed; their missing roll days are filled from the EIA's futures
 settlements. There is no analyst consensus (surveys are proprietary), so the betas are lower bounds on the reaction to
 true news. Code: MIT.
+
+**The author [withdrew the futures file](https://github.com/ArturSepp/TrendFollowingSystems/blob/main/CHANGELOG.md) on 5
+December 2026** and now asks for licensed data. The pinned commit could still be downloaded on 2 January 2027 but may
+stop working; a copy with the same hash at `data/tf_system_data_prices.csv` is used instead
+([details](DETAILS.md#data)).
